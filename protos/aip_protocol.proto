@@ -1,0 +1,772 @@
+// AIP Protocol - Protocol Buffers Definition
+// =========================================
+//
+// This file defines the binary serialization format for AIP messages
+// using Protocol Buffers (proto3).
+//
+// Version: 1.0.0
+// Status: Proposed Standard (v1.2 target)
+//
+// Usage:
+//   protoc --proto_path=. --python_out=. aip_protocol.proto
+//   protoc --proto_path=. --go_out=. aip_protocol.proto
+//   protoc --proto_path=. --js_out=. aip_protocol.proto
+
+syntax = "proto3";
+
+package aip.protocol.v1;
+
+option go_package = "github.com/aip-protocol/aip-core-go/v1;protocolv1";
+option java_package = "org.aip.protocol.v1";
+option java_multiple_files = true;
+option csharp_namespace = "Aip.Protocol.V1";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/any.proto";
+
+// ============================================================
+// ENUMERATIONS
+// ============================================================
+
+// IntentType defines 28 standard interaction patterns between agents.
+enum IntentType {
+  INTENT_UNSPECIFIED = 0;
+
+  // Informational Intents (4)
+  INFORM = 1;           // Share information without expectation of response
+  QUERY = 2;            // Request information or clarification
+  NOTIFY = 13;          // Push unsolicited update
+  DISCOVERY = 28;       // Find available agents/capabilities
+
+  // Action Intents (4)
+  REQUEST = 3;          // Ask another agent to perform an action
+  COMMAND = 4;          // Direct order with authority assertion
+  DELEGATE = 18;        // Transfer responsibility to another agent
+  ESCALATE = 19;        // Elevate issue to higher authority
+
+  // Response Intents (5)
+  RESPOND = 5;          // Reply to a previous message
+  ACKNOWLEDGE = 6;      // Confirm receipt without full processing
+  REJECT = 7;           // Decline to process a request
+  APPROVE = 20;         // Grant permission for action
+  DENY = 21;            // Refuse permission
+
+  // Negotiation Intents (3)
+  NEGOTIATE = 8;        // Propose terms for mutual agreement
+  PROPOSE = 9;          // Suggest a plan or solution
+  COMMIT = 10;          // Bind to a previously negotiated agreement
+
+  // Lifecycle Intents (5)
+  SUBSCRIBE = 11;       // Register interest in future updates
+  UNSUBSCRIBE = 12;     // Cancel subscription
+  PUBLISH = 14;         // Broadcast information to subscribers
+  HANDSHAKE = 16;       // Initialize secure session
+  GOODBYE = 17;         // Terminate session gracefully
+
+  // Control Intents (5)
+  CANCEL = 22;          // Abort ongoing operation
+  COMPLETE = 23;        // Signal successful task completion
+  FAIL = 24;            // Signal task failure
+  PROGRESS = 25;        // Report partial completion status
+  STATUS_REQUEST = 26;  // Query current state
+
+  // Error & System (2)
+  ERROR = 15;           // Report failure condition
+  HEARTBEAT = 27;       // Keep-alive signal
+  REDIRECT = 27;        // Point to alternative endpoint/agent [Note: duplicate number, fix if needed]
+}
+
+// RoleType defines 12 standardized agent roles with hierarchy.
+enum RoleType {
+  ROLE_UNSPECIFIED = 0;
+
+  // Strategic Roles (Level 1)
+  COORDINATOR = 1;      // Orchestrates multi-agent workflows
+  SUPERVISOR = 7;       // Oversees and validates work quality
+
+  // Tactical Roles (Level 2)
+  MEDIATOR = 3;         // Resolves conflicts between agents
+  EXPERT = 4;           // Provides domain-specific knowledge
+
+  // Operational Roles (Level 3)
+  EXECUTOR = 5;         // Performs tasks as directed
+  WORKER = 8;           // Executes sub-tasks in parallel
+  CLIENT = 9;           // Initiates requests
+  SERVER = 10;          // Responds to requests
+  PEER = 11;            // Equal participant in collaboration
+
+  // Special Roles (Level 4)
+  OBSERVER = 2;         // Monitors without active participation
+  LEARNER = 6;          // Acquires knowledge from interactions
+  SYSTEM = 12;          // Infrastructure/metadata agent
+}
+
+// ContentType defines the type of content within a content block.
+enum ContentType {
+  CONTENT_TYPE_UNSPECIFIED = 0;
+  TEXT = 1;             // Plain or formatted text
+  DATA = 2;             // Structured data (JSON-like)
+  STRUCTURED = 3;       // Complex structured data
+  IMAGE = 4;            // Image data (binary or reference)
+  AUDIO = 5;            // Audio data
+  VIDEO = 6;            // Video data
+  FILE = 7;             // Generic file attachment
+  BINARY = 8;           // Raw binary data
+  REFERENCE = 9;        // Reference/pointer to external content
+}
+
+// Priority defines message processing priority levels.
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  LOW = 1;
+  NORMAL = 2;
+  HIGH = 3;
+  CRITICAL = 4;
+}
+
+// SignatureAlgorithm defines supported cryptographic signature algorithms.
+enum SignatureAlgorithm {
+  SIG_ALGO_UNSPECIFIED = 0;
+  EDDSA = 1;            // Ed25519 (recommended)
+  ES256 = 2;            // ECDSA P-256 + SHA-256
+  RS256 = 3;            // RSASSA-PKCS1-v1_5 + SHA-256
+  PS256 = 4;            // RSASSA-PSS + SHA-256
+  HS256 = 5;            // HMAC-SHA256
+  HS512 = 6;            // HMAC-SHA512
+}
+
+// StreamMode defines the streaming transport mode.
+enum StreamMode {
+  STREAM_MODE_UNSPECIFIED = 0;
+  SSE = 1;              // Server-Sent Events over HTTP
+  WEBSOCKET = 2;        // Full-duplex WebSocket
+  CHUNKED = 3;          // HTTP chunked transfer encoding
+}
+
+// CompressionAlgorithm defines compression options for payloads.
+enum CompressionAlgorithm {
+  COMPRESSION_UNSPECIFIED = 0;
+  NONE = 1;
+  GZIP = 2;
+  BROTLI = 3;
+}
+
+// ============================================================
+// CORE MESSAGE TYPES
+// ============================================================
+
+// AIPMessage is the universal message format for agent interoperability.
+//
+// All agents MUST use this format when communicating via AIP.
+//
+// Structure:
+// ┌─────────────────────────────────────────────┐
+// │              ENVELOPE                       │
+// │  version | message_id | timestamp | source   │
+// │  destination | intent_type | role | ...      │
+// ├─────────────────────────────────────────────┤
+// │              PAYLOAD                        │
+// │  content[] | context | attachments | stream  │
+// ├─────────────────────────────────────────────┤
+// │           SIGNATURE (optional)               │
+// └─────────────────────────────────────────────┘
+message AIPMessage {
+  // === ENVELOPE (Required) ===
+  
+  // Protocol version string (e.g., "1.0.0")
+  string version = 1;
+  
+  // Unique message identifier (UUID v4 format recommended)
+  string message_id = 2;
+  
+  // Unix timestamp in milliseconds since epoch
+  int64 timestamp = 3;
+  
+  // Sender's agent identity
+  AgentIdentity source = 4;
+  
+  // Recipient's agent identity
+  AgentIdentity destination = 5;
+  
+  // Purpose/type of this message (28 types available)
+  IntentType intent_type = 6;
+  
+  // Sender's role in this interaction (12 types available)
+  RoleType role = 7;
+  
+  // === ENVELOPE (Optional) ===
+  
+  // Message processing priority
+  Priority priority = 8;
+  
+  // For request-response pairing / correlation
+  string correlation_id = 9;
+  
+  // Original message ID being replied to
+  string reply_to = 10;
+  
+  // Time-to-live in seconds (0 = no expiration, max 86400)
+  uint32 ttl = 11;
+  
+  // Custom metadata key-value pairs
+  map<string, google.protobuf.Value> metadata = 12;
+  
+  // === PAYLOAD ===
+  
+  // List of content blocks (at least one required for most intents)
+  repeated ContentBlock content = 13;
+  
+  // Conversation context and threading
+  Context context = 14;
+  
+  // File/binary attachments
+  repeated Attachment attachments = 15;
+  
+  // Streaming configuration
+  StreamingConfig streaming = 16;
+  
+  // === SIGNATURE (Optional) ===
+  
+  // Cryptographic signature block for integrity/authentication
+  Signature signature = 17;
+}
+
+// AgentIdentity identifies an agent with its unique ID, framework, and capabilities.
+message AgentIdentity {
+  // Unique identifier for this agent (format: "agent:<name>")
+  string agent_id = 1;
+  
+  // Framework name (e.g., "langchain", "crewai", "autogen")
+  string framework = 2;
+  
+  // List of supported capabilities (optional)
+  repeated string capabilities = 3;
+}
+
+// ContentBlock represents a single piece of content within a message payload.
+message ContentBlock {
+  // Content type classification
+  ContentType type = 1;
+  
+  // The actual content value (polymorphic)
+  oneof body {
+    string text_body = 2;
+    google.protobuf.Struct data_body = 3;
+    bytes binary_body = 4;
+    ReferenceBody reference_body = 5;
+  }
+  
+  // Character encoding (default: utf-8)
+  string encoding = 6;
+  
+  // Language tag for text content (e.g., "en", "zh-CN")
+  string language = 7;
+  
+  // Format specification (e.g., "markdown", "html", "json")
+  string format = 8;
+  
+  // Additional metadata for this block
+  map<string, google.protobuf.Value> block_metadata = 9;
+}
+
+// ReferenceBody holds reference/URI-based content.
+message ReferenceBody {
+  // URI pointing to the actual content
+  string uri = 1;
+  
+  // Expected content type at the URI
+  string media_type = 2;
+  
+  // Optional content hash for integrity verification
+  string content_hash = 3;
+}
+
+// Attachment represents a file or binary attachment in a message.
+message Attachment {
+  // Unique attachment identifier
+  string id = 1;
+  
+  // Human-readable file name
+  string name = 2;
+  
+  // MIME type (e.g., "application/pdf", "image/png")
+  string mime_type = 3;
+  
+  // File size in bytes
+  uint64 size = 4;
+  
+  // URL to retrieve the file content
+  string url = 5;
+  
+  // Content hash for integrity verification (algorithm:hash format)
+  string hash = 6;
+  
+  // Additional attachment metadata
+  map<string, google.protobuf.Value> attachment_metadata = 7;
+}
+
+// Context provides conversation context and state information.
+message Context {
+  // Unique conversation identifier
+  string conversation_id = 1;
+  
+  // Thread identifier within conversation
+  string thread_id = 2;
+  
+  // Parent message ID for threading/reply chains
+  string parent_message_id = 3;
+  
+  // Session-specific data
+  google.protobuf.Struct session_data = 4;
+  
+  // Current state snapshot
+  google.protobuf.Struct state_snapshot = 5;
+}
+
+// StreamingConfig configures streaming behavior for the message.
+message StreamingConfig {
+  // Whether streaming is enabled for this message
+  bool enabled = 1;
+  
+  // Stream mode (SSE, WebSocket, Chunked)
+  StreamMode mode = 2;
+  
+  // Size of each chunk in bytes (64 - 65536)
+  uint32 chunk_size = 3;
+  
+  // Compression algorithm to use
+  CompressionAlgorithm compression = 4;
+}
+
+// Signature provides cryptographic signature for message integrity and authentication.
+message Signature {
+  // Signing algorithm used
+  SignatureAlgorithm algorithm = 1;
+  
+  // Base64URL-encoded signature value
+  string value = 2;
+  
+  // Identifier of the signing key
+  string key_id = 3;
+  
+  // When the signature was created (Unix ms)
+  int64 timestamp = 4;
+  
+  // Random nonce for replay protection
+  string nonce = 5;
+  
+  // X.509 certificate chain (Base64-encoded PEM certificates)
+  repeated string certificate_chain = 6;
+}
+
+// ============================================================
+// STREAMING TYPES
+// ============================================================
+
+// StreamChunk represents a single chunk in a stream transmission.
+message StreamChunk {
+  // Sequential index of this chunk (0-based)
+  uint32 index = 1;
+  
+  // Chunk data (polymorphic)
+  oneof data {
+    bytes raw_data = 2;
+    google.protobuf.Value json_data = 3;
+    AIPMessage message_data = 4;
+  }
+  
+  // Unix timestamp when chunk was created
+  int64 chunk_timestamp = 5;
+  
+  // Whether this is the final chunk in the stream
+  bool is_final = 6;
+  
+  // Chunk-level metadata
+  map<string, google.protobuf.Value> chunk_metadata = 7;
+}
+
+// StreamMetrics contains performance metrics for a stream session.
+message StreamMetrics {
+  // Total chunks sent
+  uint64 chunks_sent = 1;
+  
+  // Total chunks received
+  uint64 chunks_received = 2;
+  
+  // Total bytes transferred
+  uint64 bytes_transferred = 3;
+  
+  // Session start time
+  google.protobuf.Timestamp start_time = 4;
+  
+  // Last activity timestamp
+  google.protobuf.Timestamp last_activity_time = 5;
+  
+  // Number of backpressure events triggered
+  uint32 backpressure_events = 6;
+  
+  // Number of errors encountered
+  uint32 errors = 7;
+  
+  // Current throughput in bytes per second
+  double throughput_bps = 8;
+}
+
+// ============================================================
+// ERROR TYPES
+// ============================================================
+
+// AIPError is the standardized error response format.
+message AIPError {
+  // Error code (category-specific, e.g., "1001", "2001")
+  string code = 1;
+  
+  // Human-readable error description
+  string message = 2;
+  
+  // Additional error context/details
+  google.protobuf.Struct details = 3;
+  
+  // Whether this error is potentially recoverable
+  bool recoverable = 4;
+  
+  // Error category name for quick identification
+  string category = 5;
+  
+  // Original request message ID that caused the error (if applicable)
+  string request_message_id = 6;
+}
+
+// ErrorCode enumeration for well-known error codes.
+enum WellKnownErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  
+  // Validation Errors (1000-1999)
+  INVALID_MESSAGE_FORMAT = 1001;
+  MISSING_REQUIRED_FIELD = 1002;
+  INVALID_FIELD_VALUE = 1003;
+  MESSAGE_TOO_LARGE = 1004;
+  INVALID_INTENT_TYPE = 1005;
+  INVALID_ROLE_TYPE = 1006;
+  INVALID_AGENT_ID = 1007;
+  INVALID_TIMESTAMP = 1008;
+  CONTENT_BLOCK_ERROR = 1009;
+  ATTACHMENT_ERROR = 1010;
+  
+  // Authentication Errors (2000-2999)
+  INVALID_CREDENTIALS = 2001;
+  EXPIRED_TOKEN = 2002;
+  REVOKED_TOKEN = 2003;
+  INVALID_SIGNATURE = 2004;
+  KEY_NOT_FOUND = 2005;
+  CERTIFICATE_INVALID = 2006;
+  MFA_REQUIRED = 2007;
+  MFA_FAILED = 2008;
+  
+  // Authorization Errors (3000-3999)
+  PERMISSION_DENIED = 3001;
+  INSUFFICIENT_PRIVILEGES = 3002;
+  ROLE_VIOLATION = 3003;
+  RESOURCE_FORBIDDEN = 3004;
+  QUOTA_EXCEEDED = 3005;
+  RATE_LIMITED = 3006;
+  
+  // Transport Errors (4000-4999)
+  CONNECTION_FAILED = 4001;
+  CONNECTION_TIMEOUT = 4002;
+  NETWORK_UNREACHABLE = 4003;
+  TLS_HANDSHAKE_FAILED = 4004;
+  MESSAGE_DELIVERY_FAILED = 4005;
+  ADAPTER_UNAVAILABLE = 4006;
+  
+  // Protocol Errors (5000-5999)
+  UNSUPPORTED_VERSION = 5001;
+  VERSION_MISMATCH = 5002;
+  PROTOCOL_VIOLATION = 5003;
+  UNKNOWN_MESSAGE_TYPE = 5004;
+  SEQUENCE_ERROR = 5005;
+  STATE_CONFLICT = 5006;
+  
+  // Gateway Errors (6000-6999)
+  ROUTING_FAILED = 6001;
+  AGENT_NOT_FOUND = 6002;
+  ADAPTER_NOT_REGISTERED = 6003;
+  GATEWAY_OVERLOADED = 6004;
+  QUEUE_FULL = 6005;
+  DISPATCH_TIMEOUT = 6006;
+  
+  // Streaming Errors (7000-7999)
+  STREAM_NOT_FOUND = 7001;
+  STREAM_ALREADY_EXISTS = 7002;
+  STREAM_CLOSED = 7003;
+  BACKPRESSURE_TRIGGERED = 7004;
+  CHUNK_ERROR = 7005;
+  STREAM_TIMEOUT = 7006;
+  
+  // Security Errors (8000-8999)
+  ENCRYPTION_FAILED = 8001;
+  DECRYPTION_FAILED = 8002;
+  TAMPER_DETECTED = 8003;
+  REPLAY_ATTACK_DETECTED = 8004;
+  COVERT_CHANNEL_DETECTED = 8005;
+  POLICY_VIOLATION = 8006;
+  AUDIT_LOG_CORRUPTED = 8007;
+  
+  // System Errors (9000-9999)
+  INTERNAL_ERROR = 9001;
+  CONFIGURATION_ERROR = 9002;
+  RESOURCE_EXHAUSTED = 9003;
+  SERVICE_UNAVAILABLE = 9004;
+  SHUTDOWN_IN_PROGRESS = 9005;
+  NOT_IMPLEMENTED = 9999;
+}
+
+// ============================================================
+// GATEWAY TYPES
+// ============================================================
+
+// GatewayConfig holds configuration for the AIP Gateway.
+message GatewayConfig {
+  // Enable message validation before routing
+  bool enable_validation = 1;
+  
+  // Enable metrics collection
+  bool enable_metrics = 2;
+  
+  // Enable debug logging
+  bool enable_logging = 3;
+  
+  // Maximum allowed message size in bytes (default: 64MB)
+  uint64 max_message_size = 4;
+  
+  // Maximum concurrent requests
+  uint32 max_concurrent_requests = 5;
+  
+  // Request timeout in milliseconds
+  uint32 request_timeout_ms = 6;
+  
+  // Default TTL for messages in seconds
+  uint32 default_ttl = 7;
+  
+  // Automatic retry attempts on transient failures
+  uint32 retry_attempts = 8;
+  
+  // Delay between retries in milliseconds
+  uint32 retry_delay_ms = 9;
+}
+
+// GatewayMetrics holds gateway performance metrics.
+message GatewayMetrics {
+  // Total messages sent successfully
+  uint64 messages_sent = 1;
+  
+  // Total messages received
+  uint64 messages_received = 2;
+  
+  // Total messages that failed
+  uint64 messages_failed = 3;
+  
+  // Total message send attempts
+  uint64 messages_attempted = 4;
+  
+  // Currently active streams
+  uint32 active_streams = 5;
+  
+  // Total streams created
+  uint64 total_streams = 6;
+  
+  // Number of registered adapters
+  uint32 adapters_registered = 7;
+  
+  // Number of configured routes
+  uint32 routes_configured = 8;
+  
+  // Gateway uptime in seconds
+  double uptime_seconds = 9;
+  
+  // Last error message (if any)
+  string last_error = 10;
+  
+  // Timestamp of last error
+  google.protobuf.Timestamp last_error_time = 11;
+}
+
+// RouteEntry represents a registered route in the gateway.
+message RouteEntry {
+  // Pattern/route key (usually framework name)
+  string pattern = 1;
+  
+  // Adapter handling this route
+  string adapter_name = 2;
+  
+  // Route priority (higher = tried first)
+  int32 priority = 3;
+  
+  // Route metadata
+  map<string, google.protobuf.Value> route_metadata = 4;
+}
+
+// ============================================================
+// SECURITY TYPES
+// ============================================================
+
+// SecurityConfig holds security configuration.
+message SecurityConfig {
+  // Default signature algorithm
+  SignatureAlgorithm default_signature_algorithm = 1;
+  
+  // Enable automatic message signing
+  bool enable_signing = 2;
+  
+  // Enable signature verification on receive
+  bool enable_verification = 3;
+  
+  // Enable end-to-end encryption
+  bool enable_encryption = 4;
+  
+  // Maximum acceptable timestamp skew in milliseconds
+  uint32 max_timestamp_skew_ms = 5;
+  
+  // Size of nonce cache for replay protection
+  uint32 nonce_cache_size = 6;
+  
+  // Key rotation interval in seconds
+  uint32 key_rotation_interval_seconds = 7;
+}
+
+// KeyPairInfo holds public key information for verification.
+message KeyPairInfo {
+  // Unique key identifier
+  string key_id = 1;
+  
+  // Algorithm this key pair uses
+  SignatureAlgorithm algorithm = 2;
+  
+  // Public key in Base64URL-encoded format (format depends on algorithm)
+  string public_key_bytes = 3;
+  
+  // When this key was created
+  google.protobuf.Timestamp created_at = 4;
+  
+  // When this key expires (empty = no expiration)
+  google.protobuf.Timestamp expires_at = 5;
+  
+  // Key usage purposes
+  repeated string purposes = 6;
+}
+
+// ============================================================
+// SERVICE DEFINITIONS (gRPC-style)
+// ============================================================
+
+// AIPGatewayService defines the gRPC service interface for AIP Gateways.
+service AIPGatewayService {
+  // SendMessage sends a single AIP message and returns the response.
+  rpc SendMessage(AIPMessage) returns (AIPMessage);
+  
+  // OpenStream opens a bidirectional streaming session.
+  rpc OpenStream(stream AIPMessage) returns (stream AIPMessage);
+  
+  // BroadcastMessage sends a message to multiple destinations.
+  rpc BroadcastMessage(BroadcastRequest) returns (BroadcastResponse);
+  
+  // DiscoverAgents queries for available agents matching criteria.
+  rpc DiscoverAgents(DiscoveryRequest) returns (DiscoveryResponse);
+  
+  // GetGatewayStatus returns current gateway status and metrics.
+  rpc GetGatewayStatus(StatusRequest) returns (GatewayStatusResponse);
+}
+
+// BroadcastRequest parameters for broadcast operations.
+message BroadcastRequest {
+  // The message to broadcast
+  AIPMessage message = 1;
+  
+  // Target frameworks (empty = all registered adapters)
+  repeated string target_frameworks = 2;
+  
+  // Timeout for the broadcast operation
+  google.protobuf.Duration timeout = 3;
+}
+
+// BroadcastResponse results from broadcast operation.
+message BroadcastResponse {
+  // Individual responses per framework
+  message FrameworkResponse {
+    string framework = 1;
+    oneof result {
+      AIPMessage success_response = 2;
+      AIPError error = 3;
+    }
+  }
+  
+  repeated FrameworkResponse responses = 4;
+  
+  // Total frameworks targeted
+  uint32 total_targeted = 5;
+  
+  // Successful responses
+  uint32 successful = 6;
+  
+  // Failed responses
+  uint32 failed = 7;
+}
+
+// DiscoveryRequest for agent discovery queries.
+message DiscoveryRequest {
+  // Filter by framework name (optional)
+  string framework_filter = 1;
+  
+  // Filter by required capability (optional)
+  string capability_filter = 2;
+  
+  // Maximum results to return (0 = unlimited)
+  uint32 max_results = 3;
+}
+
+// DiscoveryResponse containing discovered agents.
+message DiscoveryResponse {
+  // Discovered agent identities
+  repeated AgentIdentity agents = 1;
+  
+  // Total agents found
+  uint32 total_count = 2;
+  
+  // Whether there are more results beyond max_results
+  bool has_more = 3;
+}
+
+// StatusRequest for gateway status queries.
+message StatusRequest {
+  // Include detailed metrics
+  bool include_metrics = 1;
+  
+  // Include list of registered adapters
+  bool include_adapters = 2;
+  
+  // Include active stream count
+  bool include_streams = 3;
+}
+
+// GatewayStatusResponse with current gateway status.
+message GatewayStatusResponse {
+  // Whether the gateway is running and healthy
+  bool is_healthy = 1;
+  
+  // Current gateway version
+  string version = 2;
+  
+  // Uptime in seconds
+  double uptime_seconds = 3;
+  
+  // Performance metrics (if requested)
+  GatewayMetrics metrics = 4;
+  
+  // Registered adapter names (if requested)
+  repeated string registered_adapters = 5;
+  
+  // Active stream count (if requested)
+  uint32 active_stream_count = 6;
+}

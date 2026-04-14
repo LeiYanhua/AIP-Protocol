@@ -1,0 +1,186 @@
+# AIP (Agent Interoperability Protocol) License
+
+## Dual Licensing Model
+
+This software is available under a **dual licensing** model to support both open-source innovation and sustainable commercial development:
+
+---
+
+### Option 1: Community License (Free for Individuals & Open Source)
+
+**For:**
+- Individual developers
+- Academic and research purposes
+- Open-source projects (OSI-approved licenses)
+- Non-commercial educational use
+- Personal learning and experimentation
+
+**Terms:** MIT License
+
+```
+MIT License
+
+Copyright (c) 2024-2026 AIP Protocol Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+**Restrictions:**
+- ❌ Commercial use in products/services generating revenue
+- ❌ Use by companies/organizations with annual revenue > $1M USD
+- ❌ SaaS deployment or embedded commercial distribution
+- ❌ Removal or modification of copyright notices
+
+---
+
+### Option 2: Commercial License (Required for Organizations)
+
+**For:**
+- Commercial products and services
+- Companies and organizations of any size
+- SaaS platforms and cloud services
+- Enterprise deployments
+- Proprietary/closed-source projects
+
+**Benefits:**
+✅ Unlimited commercial use
+✅ Priority support (SLA: 24h response)
+✅ Patent indemnification
+✅ No requirement to disclose source code
+✅ Access to premium features and extensions
+✅ Dedicated technical account manager
+✅ Custom integration consulting (discounted rates)
+
+**Pricing Tiers:**
+
+| Tier | Annual Revenue | License Fee | Support Level |
+|------|---------------|-------------|---------------|
+| **Startup** | < $1M USD | $999/year | Community + Email |
+| **Business** | $1M - $10M USD | $4,999/year | Business Hours |
+| **Enterprise** | $10M - $100M USD | $19,999/year | 24×7 Priority |
+| **Enterprise+** | > $100M USD | Custom | Dedicated Team |
+
+**How to Purchase:**
+
+1. Contact: 381288868@qq.com
+2. Receive custom quote within 48 hours
+3. Sign license agreement
+4. Receive commercial license file (`LICENSE-COMMERCIAL`)
+5. Deploy with confidence
+
+**Volume Discounts:**
+- 10+ licenses: 5% discount
+- 50+ licenses: 15% discount
+- 100+ licenses: 25% discount
+- Open-source foundations: Special pricing (contact us)
+
+---
+
+### How This Works in Practice
+
+#### For Individual Developers / Open Source Projects:
+
+```javascript
+// Just use it! No payment required.
+const { AIPGateway } = require('@aip-protocol/core');
+
+const gateway = new AIPGateway();
+// ... build amazing things!
+```
+
+No action needed. The MIT license applies automatically.
+
+#### For Commercial Organizations:
+
+```javascript
+// Step 1: Purchase commercial license
+// Step 2: Place license file in project root
+// Step 3: Initialize with license
+
+const { AIPGateway } = require('@aip-protocol/core');
+
+const gateway = new AIPGateway({
+  licenseKey: fs.readFileSync('LICENSE-COMMERCIAL', 'utf8'),
+  organization: 'Your Company Name',
+});
+
+// Now you're fully compliant for commercial use!
+```
+
+**License Validation:**
+
+The library includes lightweight license validation:
+- ✅ Validates license signature and expiration
+- ✅ Checks organization scope
+- ❌ Does NOT phone home or collect data
+- ❌ Does NOT restrict functionality if validation fails (honor system)
+- ⚠️ Logs reminder message if commercial use detected without license
+
+---
+
+### FAQ
+
+**Q: What counts as "commercial use"?**
+A: Any use in a product/service that generates revenue, or by an organization with paid employees working on the project.
+
+**Q: Can I try before buying?**
+A: Yes! There's a 90-day free trial for commercial evaluation. Contact us to get started.
+
+**Q: What happens if I use commercially without paying?**
+A: We operate on an honor system with gentle reminders. However, formal audits may be conducted for enterprise customers who purchase licenses.
+
+**Q: Do I need a license for internal tools?**
+A: If your company generates revenue (even from other products), yes - you need a commercial license for any internal use.
+
+**Q: Can I contribute to the open-source version?**
+A: Absolutely! We welcome contributions under the same dual-license model. You retain copyright to your contributions.
+
+**Q: What about government/non-profit use?**
+A: Qualified non-profits and government agencies receive 20% discount. Educational institutions can use the free Community License for teaching/research.
+
+---
+
+### Attribution Requirements
+
+**All Users (Both Licenses):**
+
+When using AIP Protocol, please include attribution in your documentation:
+
+```
+Powered by AIP Protocol (https://aip-protocol.org)
+Agent Interoperability Technology
+```
+
+**Optional but Appreciated:**
+- Link back to https://aip-protocol.org
+- Star the GitHub repository ⭐
+- Mention @AIPProtocol on social media when sharing your work
+
+---
+
+### Contact
+
+**Licensing Questions:** 381288868@qq 
+
+
+---
+
+**Last Updated:** 2026-04-14  
+**License Version:** 1.0  
+**Effective Date:** 2026-04-14
